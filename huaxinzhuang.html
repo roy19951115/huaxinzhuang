@@ -4714,6 +4714,31 @@ const WIN={"2F\u5916\u7246\u78da":[[0,-1,827.5,617,814,0.7,2.42],[0,-1,827.5,868
 
 </script>
 <script>
+// ── 外牆修正(依現場指正,2026-12-30)── FAC 牆面:[材質,nE,nN,距離,起磚,磚距,起磚高,排高,[u0,u1,z0,z1…],弧線],單位 cm;材質 2 白、3 灰
+(()=>{const WHITE_X={n:[[1220,1284],[2220,2274]],s:[[844,1030],[1199,1291]]};
+for(const k of['2F外牆磚','TYP外牆磚','TOP外牆磚']){const L=FAC[k];
+  for(let i=L.length-1;i>=0;i--){const s=L[i];if(s[9]||Math.abs(s[2])<.99)continue;const R=s[8],z=-s[2]*s[3];   // 南面凸出的樓層梁磚:拿掉,讓牆面整片平的
+    const X=[-s[2]*Math.min(...R.filter((_,j)=>j%4==0)),-s[2]*Math.max(...R.filter((_,j)=>j%4==1))].sort((a,b)=>a-b);
+    if(z>2346&&z<2353&&X[0]>730&&X[1]<1480)L.splice(i,1)}
+  for(const s of L){if(s[9]||Math.abs(s[2])<.99)continue;const R=s[8],u0=Math.min(...R.filter((_,i)=>i%4==0)),u1=Math.max(...R.filter((_,i)=>i%4==1)),ny=s[2];
+    const X=[-ny*u0,-ny*u1].sort((a,b)=>a-b),z=-ny*s[3],to=v=>s[3]=-ny*v;
+    if(z>2385&&X[0]>780&&X[1]<834)to(2377.2);                  // 西南角一整排凸出的小塊推平
+    const side=z<600?WHITE_X.n:z>2300?WHITE_X.s:[];
+    if(s[0]==3&&side.some(([a,b])=>X[0]>=a-.5&&X[1]<=b+.5))s[0]=2;  // 白牆裡的灰磚改回白磚
+  }
+  // 西南角柱邊每層凸出的小塊(正面、背面、左右側)整個拿掉,柱面就是平的
+  for(let i=L.length-1;i>=0;i--){const s=L[i];if(s[9])continue;const R=s[8],lo=Math.min(...R.filter((_,j)=>j%4==2)),hi=Math.max(...R.filter((_,j)=>j%4==3));if(lo<-75||hi>3)continue;
+    const pt=u=>[s[1]*s[3]-s[2]*u,s[2]*s[3]+s[1]*u],u0=Math.min(...R.filter((_,j)=>j%4==0)),u1=Math.max(...R.filter((_,j)=>j%4==1));
+    const P=[pt(u0),pt(u1)],px=P.map(q=>-q[1]),py=P.map(q=>q[0]);
+    if(Math.min(...px)>=2355&&Math.max(...py)<=840&&Math.min(...py)>=775)L.splice(i,1)}
+  // C 戶後陽台靠樓梯那面牆:照 D 戶同一面牆對稱補上
+  for(const[nx,d,uD,uC]of[[-1,-1520.5,617.5,[2040,2267.5]],[1,1540.5,-840,[-2267.5,-2045]]]){
+    const t=L.find(s=>s[1]==nx&&Math.abs(s[3]-d)<1&&Math.abs(Math.min(...s[8].filter((_,i)=>i%4==0))-uD)<3);if(!t)continue;
+    const zs=t[8].filter((_,i)=>i%4>1),q=t.slice();q[4]=uC[0]-.45;q[8]=[uC[0],uC[1],Math.min(...zs),Math.max(...zs)];L.push(q)}
+}})();
+
+</script>
+<script>
 // 擬真光影引擎。轉動時用快速畫面,停下來後逐格累積:每一格換一個太陽取樣點、天空取樣方向和次像素位置,
 // 疊起來就是柔和陰影、環境光遮蔽、反彈光、倒影和體積光。工作原理等同路徑追蹤的取樣平均,只是用顯示卡的陰影圖來算可見度。
 function Look(THREE,R,scene,cam,opt={}){
@@ -4964,8 +4989,8 @@ function facePt(s,u){if(s[9])for(const a of s[9])if(u>=a[0]-.01&&u<=a[1]+.01){co
 function facade(key,z,keep){const T=TILE.map(()=>new Qd()),con=[],P=(q,y,d=0)=>[-(q[1]-q[3]*d)/100,z+y/100,-(q[0]-q[2]*d)/100];let k0=0;
  for(const s of FAC[key]){k0++;const R=s[8];for(let j=0;j<R.length;j+=4){const[r0,r1,r2,r3]=R.slice(j,j+4),e=s[9]?.001:0,a=facePt(s,r0+e),b=facePt(s,r1-e);if(keep&&!keep(a,b,s))continue;
    const U=u=>(u-s[4])/s[5]+k0*37,V=y=>(y+z*100-s[6])/s[7],uv=[[U(r0),V(r2)],[U(r1),V(r2)],[U(r1),V(r3)],[U(r0),V(r3)]],t=T[s[0]];t.q(P(a,r2),P(b,r2),P(b,r3),P(a,r3),uv);
-   const hh=r3-r2;if(hh<200&&s[0]!=5||key=='露台外牆'){const c=[[U(r0),V(0)],[U(r1),V(0)],[U(r1),V(6)],[U(r0),V(6)]];t.q(P(a,r3),P(b,r3),P(b,r3,7),P(a,r3,7),c);t.q(P(a,r2,7),P(b,r2,7),P(b,r2),P(a,r2),c)}
-   con.push([a,b,r2,r3,s])}}
+   const hh=r3-r2;if(hh<200&&hh>16&&s[0]!=5||key=='露台外牆'){const c=[[U(r0),V(0)],[U(r1),V(0)],[U(r1),V(6)],[U(r0),V(6)]];t.q(P(a,r3),P(b,r3),P(b,r3,7),P(a,r3,7),c);t.q(P(a,r2,7),P(b,r2,7),P(b,r2),P(a,r2),c)}
+   if(r3-r2>16)con.push([a,b,r2,r3,s])}}
  return{T,con,P}}
 // 結構牆厚度:背後有相反面就取中間,否則 14 cm
 function thick(con){return con.map(([a,b,l,h,s])=>{if(s[9])return 5;let t=14;const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2,w=Math.hypot(b[0]-a[0],b[1]-a[1]);for(const[c,d,m,n,q]of con){if(q===s||q[9]||c[2]*a[2]+c[3]*a[3]>-.99)continue;const g=-((c[0]-mx)*a[2]+(c[1]-my)*a[3]);if(g<3||g>28)continue;const o=Math.abs(((c[0]+d[0])/2-mx)*-a[3]+((c[1]+d[1])/2-my)*a[2]);if(o<(w+Math.hypot(d[0]-c[0],d[1]-c[1]))/2-2&&m<h-2&&n>l+2)t=Math.min(t,g/2)}return t})}
@@ -4975,7 +5000,7 @@ function windows(key,z,seed){const r=RND(seed*977+13),fr=new Qd(),gl=new Qd(),ro
   for(const q of[[u0,u0+t,z0,z1],[u1-t,u1,z0,z1],[u0+t,u1-t,z1-t,z1],[u0+t,u1-t,z0,z0+t]])B(fr,...q,d-.035,d+.035);
   if(w>1){const m=(u0+u1)/2;B(fr,m-.03,m+.03,z0+t,z1-t,d-.03,d+.03);if(!door)B(fr,u0+t,u1-t,z0+.42,z0+.465,d-.025,d+.025)}
   const y=pl-sg*d,Q=(u,v,o=0)=>ax?[y-sg*o,v,-u]:[u,v,-(y-sg*o)];gl.q(Q(u0+t,z0+t),Q(u1-t,z0+t),Q(u1-t,z1-t),Q(u0+t,z1-t));
-  const lit=r()<.30,bk=lit?li:ro,dp=w>.8?3.2:1.4;bk.q(Q(u0-.5,z0-.7,dp),Q(u1+.5,z0-.7,dp),Q(u1+.5,z1+.3,dp),Q(u0-.5,z1+.3,dp));for(const u of[u0-.5,u1+.5])ro.q(Q(u,z0-.7,.2),Q(u,z0-.7,dp),Q(u,z1+.3,dp),Q(u,z1+.3,.2));
+  const lit=r()<.30,bk=lit?li:ro,dp=w>.8?3.2:1.4;const e0=ax?u0-.5:Math.max(u0-.5,Math.min(u0,5.46)),e1=ax?u1+.5:Math.min(u1+.5,Math.max(u1,23.40));bk.q(Q(e0,z0-.7,dp),Q(e1,z0-.7,dp),Q(e1,z1+.3,dp),Q(e0,z1+.3,dp));for(const u of[e0,e1])ro.q(Q(u,z0-.7,.2),Q(u,z0-.7,dp),Q(u,z1+.3,dp),Q(u,z1+.3,.2));
   if(w>.8&&r()<.72)for(const side of[0,1]){const cw=w*[.14,.2,.28,.42][r()*4|0],n=Math.max(4,cw/.055|0),x0=side?u1-cw:u0;for(let i=0;i<n;i++){const a=x0+cw*i/n,o=.2+(i%2?.05:0),o2=.2+(i%2?0:.05);ro.q(Q(a,door?z0:z0-.15,o),Q(a+cw/n,door?z0:z0-.15,o2),Q(a+cw/n,z1+.1,o2),Q(a,z1+.1,o))}}}
  return{fr,gl,ro,li,ja}}
 // 陽台玻璃欄杆與固定爪
@@ -5108,6 +5133,10 @@ const colBar=(C,W,z0,z1,on,off,ring)=>{const l=new Ln();for(const[a,b,c,d]of C){
  if(ring){along(ring,30,(x,y)=>l.l([x,y,z0],[x,y,z1+.5]));for(let z=z0+.3;z<z1;z+=.4)for(const[a,b]of ringSegs(ring))l.l([...a,z],[...b,z])}lines(l,'bar',on,off)};
 const BB=[[-30,790,2385,845],[-30,1478,2385,1538],[-30,1953,2385,2013],[-30,2803,2818,2863],[-30,350,560,390],[600,380,2255,420],[-30,215,20,3065],[545,60,600,3065],[1415,-20,1470,3159],[2330,760,2385,3159],[2768,1943,2818,3159],[1125,845,1165,1478],[1129,2013,1169,2803],[1920,1538,1960,1953]];
 const TB=[[540,829,2385,885],[540,1478,2385,1538],[540,1953,2385,2013],[540,2763,2385,2819],[545,829,600,1478],[555,1538,610,1953],[540,2013,595,2819],[1415,829,1470,2819],[2305,829,2360,1478],[2320,1538,2375,1953],[2330,2013,2385,2819]];
+// 橫梁收進牆面裡,完工後不凸出外牆(依現場指正)
+for(const b of TB){const L=b[2]-b[0];if(L>1000){b[0]=Math.max(b[0],546);b[2]=Math.min(b[2],2340)}else{if(b[2]>2340){b[0]-=b[2]-2340;b[2]=2340}if(b[0]<546){b[2]+=546-b[0];b[0]=546}}}
+// 角柱的混凝土也收在磁磚面裡面
+for(const c of COL_T){if(c[2]===2385)c[2]=2372;else if(c[2]>2400)c[2]=2400;if(c[0]<546&&c[2]<700)c[0]=546}
 const TBs=[[1125,845,1165,1478],[1720,845,1760,1478],[1129,2013,1169,2803],[1717,2013,1757,2803],[600,1123,1125,1158],[600,1353,1125,1383],[1760,1123,2305,1158],[1760,1353,2305,1383],[595,2350,1129,2385],[595,2108,1129,2138],[1757,2350,2330,2385],[1757,2108,2330,2138]];
 const beams=(g,B,z,d,e=0)=>{for(const b of B)g.box(b[0]-e,b[1]-e,z-d-e/100,b[2]+e,b[3]+e,z-.15);return g};
 const props=(poly,z0,z1,on,off)=>{const l=new Ln();const inP=(x,y)=>{let c=false;for(const[a,b]of ringSegs(poly))if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c;return c};for(let x=0;x<2800;x+=120)for(let y=0;y<3150;y+=120)if(inP(x,y))l.l([x,y,z0],[x,y,z1]);lines(l,'prop',on,off)};
@@ -5160,6 +5189,7 @@ for(let i=3;i<=17;i++){const[n,z1]=FL[i],z0=FL[i-1][1],h=z1-z0,v='v'+i,f='f'+i,r
  const C=roof?[[540,1478,615,1578],[1408,1428,1478,1538],[530,1913,610,2013],[1403,1953,1483,2063],[1785,1478,1845,1538],[1785,1953,1845,2013]]:COL_T;
  const W=roof?[[540,1538,560,1953],[1845,1538,1865,1953],[610,1478,1845,1500],[610,1991,1845,2013],[1275,1538,1310,1953],[610,1743,1275,1768],[1580,1538,1610,1953]]:coreW;
  const poly=i==3?PODIUM:roof?[[540,1478],[1865,1478],[1865,2013],[540,2013]]:TOWER;
+ const slabPoly=i>3&&!roof?poly.map(([a,b])=>[Math.min(2340,Math.max(546,a)),b]):poly;
  const holes=i==17?[]:roof?CORE_HOLES.slice(0,4):holesT;
  const B=roof?[[540,1478,1865,1538],[540,1953,1865,2013],[1415,1478,1470,2013],[555,1538,610,1953]]:i==3?[...TB,...TBs,[353,624,400,1578],[353,1913,400,2925],[353,624,2110,680],[400,2925,2538,2985],[2480,1478,2538,2985]]:[...TB,...TBs];
  colBar(C,W,z0,z1,A(v),A(c));
@@ -5167,9 +5197,9 @@ for(let i=3;i<=17;i++){const[n,z1]=FL[i],z0=FL[i-1][1],h=z1-z0,v='v'+i,f='f'+i,r
  const FC=FACK(i).map(([k,z])=>[facade(k,z,k=='R1F外牆'?core:null),z,k]);
  if(i>3){const w=new G();for(const[q,z]of FC)SHELL(w,q.con,z,-5,-.5);mesh(w,'form',A(f)+1,E(c)+2)}
  props(poly,z0,z1-.2,A(f),i<17?keep+8:E(c)+15);
- mesh(beams(new G().prism(poly,z1-.2,z1-.15,holes),B,z1,.68,3),'form',A(f)+2,keep);
+ mesh(beams(new G().prism(slabPoly,z1-.2,z1-.15,holes),B,z1,.68,3),'form',A(f)+2,keep);
  slabBar(poly,holes,z1-.12,A(r),A(c));
- const g=walls(cols(new G(),C,z0,z1),W,z0,z1-.15);beams(g,B,z1,.65);g.prism(poly,z1-.15,z1,holes);
+ const g=walls(cols(new G(),C,z0,z1),W,z0,z1-.15);beams(g,B,z1,.65);g.prism(slabPoly,z1-.15,z1,holes);
  for(const[q,z]of FC)SHELL(g,q.con,z,1.2);if(!roof)FIN(g,z0,z1);
  if(!roof)for(const[u,v]of[[1138,1404],[1480,1748]]){g.box(u,702,z1-.16,v,785,z1).box(u-7,695,z1-.7,v,785,z1-.1).box(u,2863,z1-.16,v,2930,z1)}
  stair(g,z0,z1);
